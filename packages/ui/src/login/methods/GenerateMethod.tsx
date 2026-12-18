@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   finalizeEvent,
   generateSecretKey,
@@ -23,6 +23,18 @@ export interface GenerateMethodExtras {
 }
 
 export interface GenerateMethodProps {
+  /** Trusted host UI, in place of the built-in backup and profile forms. Never persist or log nsec.
+   * The host owns profile publication. The SDK still enforces download and acknowledgement. */
+  renderSetup?: (controls: {
+    nsec: string;
+    downloaded: boolean;
+    download: () => void;
+    acknowledged: boolean;
+    acknowledge: (checked: boolean) => void;
+    back: () => void;
+    finish: () => Promise<void>;
+  }) => ReactNode;
+  showRememberToggle?: boolean;
   onError: (msg: string) => void;
   onAttached: (
     signer: NostrSigner,
@@ -49,6 +61,8 @@ const DEFAULT_PROFILE_RELAYS = [
 ];
 
 export function GenerateMethod({
+  renderSetup,
+  showRememberToggle = true,
   onError,
   onAttached,
   onBack,
@@ -147,6 +161,15 @@ export function GenerateMethod({
       setPublishing(false);
     }
   };
+
+  if (renderSetup) {
+    return renderSetup({
+      nsec: generated.nsec, downloaded, download, acknowledged, acknowledge: setAcknowledged, back: onBack,
+      finish: async () => {
+        if (acknowledged && (!requireKeyDownload || downloaded)) await attach();
+      },
+    });
+  }
 
   if (step === "profile") {
     return (
@@ -291,7 +314,7 @@ export function GenerateMethod({
         </span>
       </label>
 
-      <label
+      {showRememberToggle && <label
         style={{
           display: "flex",
           gap: 8,
@@ -306,7 +329,7 @@ export function GenerateMethod({
           onChange={(e) => setRemember(e.target.checked)}
         />
         Remember on this device
-      </label>
+      </label>}
 
       <button
         type="button"

@@ -12,6 +12,29 @@ const widget = (props: Parameters<typeof LoginWidget>[0] = {}) =>
 const labels = () => [...document.querySelectorAll('.nui-method-label')].map((e) => e.textContent?.trim());
 
 describe('create-first layout', () => {
+  it('keeps a guided setup behind both backup checks and never paints the key by default', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const onLogin = vi.fn();
+    const method = { label: 'New account', hint: 'Start here' };
+    widget({ methods: ['generate'], onLogin, guide: {
+      methods: { generate: method, import: method, nip46: method, nip07: method },
+      stepHeader: () => null, fileIcon: null, translate: s => s, errorMessage: s => s,
+      closeLabel: 'Close', dialogLabel: 'Welcome',
+      setup: s => <><button onClick={s.download}>Save</button><button onClick={() => s.acknowledge(true)}>Confirm</button><button onClick={s.finish}>Finish</button></>,
+    } });
+    fireEvent.click(screen.getByText('New account'));
+    expect(document.body.textContent).not.toContain('nsec1');
+    fireEvent.click(screen.getByText('Finish'));
+    fireEvent.click(screen.getByText('Confirm'));
+    fireEvent.click(screen.getByText('Finish'));
+    expect(onLogin).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Save'));
+    fireEvent.click(screen.getByText('Finish'));
+    await waitFor(() => expect(onLogin).toHaveBeenCalledOnce());
+  });
+
   it('leads with Create a new account, then the existing-account ways in, without an extension when none is installed', () => {
     widget();
     expect(labels()).toEqual(['Create a new account', 'Private key or key file', 'Remote signer (bunker)']);

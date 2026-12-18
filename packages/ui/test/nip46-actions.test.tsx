@@ -30,6 +30,19 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('native NIP-46 connection actions', () => {
+  it('drops a failed pairing and retries without leaving the signer screen', async () => {
+    let reject!: (err: Error) => void;
+    vi.mocked(Nip46Signer.startNostrConnect).mockImplementationOnce(() => ({
+      uri: 'nostrconnect://failed', cancel: vi.fn(), ready: new Promise((_, fail) => { reject = fail; }),
+    } as ReturnType<typeof Nip46Signer.startNostrConnect>));
+    render(<Signer />);
+    await screen.findByRole('link');
+    reject(new Error('offline'));
+    await waitFor(() => expect(screen.queryByRole('link')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Regenerate connection code' }));
+    expect((await screen.findByRole('link')).getAttribute('href')).not.toBe('nostrconnect://failed');
+  });
+
   it('copies from the QR and regenerates without copying the cancelled URI', async () => {
     const copyUri = vi.fn().mockResolvedValue(true);
     render(<Signer options={{ copyUri }} />);

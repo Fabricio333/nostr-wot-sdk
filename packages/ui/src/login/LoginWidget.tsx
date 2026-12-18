@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   isNip07Available,
   type NostrSigner,
@@ -12,7 +12,7 @@ import { performBackendAuth } from "../auth-handshake";
 import { Nip07Method } from "./methods/Nip07Method";
 import { Nip46Method } from "./methods/Nip46Method";
 import type { Nip46ConnectionOptions } from "./methods/Nip46ConnectionActions";
-import { GenerateMethod } from "./methods/GenerateMethod";
+import { GenerateMethod, type GenerateMethodProps } from "./methods/GenerateMethod";
 import { ImportMethod } from "./methods/ImportMethod";
 
 export interface LoginWidgetSlotsProp {
@@ -27,6 +27,19 @@ export interface LoginWidgetSlotsProp {
 }
 
 export interface LoginWidgetProps {
+  /** Host-owned copy and step chrome for create-first. */
+  guide?: {
+    methods: Record<LoginMethodId, { label: string; hint: string }>;
+    setup: NonNullable<GenerateMethodProps["renderSetup"]>;
+    stepHeader: (method: "import" | "nip46", back: () => void) => ReactNode;
+    fileIcon: ReactNode;
+    translate: (source: string) => string;
+    errorMessage: (source: string) => string;
+    closeLabel: string;
+    dialogLabel: string;
+    retryQr?: number;
+    cancelRetry?: () => void;
+  };
   /** Title shown at the top. Default "Sign in to Nostr". */
   title?: ReactNode;
   /** Subtitle / supporting copy under the title. */
@@ -108,10 +121,7 @@ export interface LoginWidgetProps {
   keyFilePrefix?: string;
   /** Forwarded to the import flow: offer "Upload key file". Default true. */
   allowKeyFile?: boolean;
-  /**
-   * Reserved for future remember-me UI; currently no-op. Accepted so
-   * consumers can pre-thread the prop. Default true.
-   */
+  /** Offer device storage in the built-in key forms. Default true. */
   showRememberToggle?: boolean;
   /**
    * Override the default emoji icons (`🔌`, `🔐`, `✨`, `🔑`) for each
@@ -213,7 +223,8 @@ export function LoginWidget({
   requireKeyDownload = false,
   keyFilePrefix,
   allowKeyFile = true,
-  showRememberToggle: _showRememberToggle = true,
+  showRememberToggle = true,
+  guide,
   methodIcons,
   noExtensionCta,
   profileSetup = false,
@@ -233,8 +244,6 @@ export function LoginWidget({
   const methods = (methodsProp ?? (createFirst ? CREATE_FIRST_METHODS : DEFAULT_METHODS))
     .filter((m) => m !== "nip07" || nip07Available || !hideUnavailableNip07);
   const wantsNip07 = (methodsProp ?? DEFAULT_METHODS).includes("nip07");
-  // Reserved for future remember-me UI; currently a no-op flag.
-  void _showRememberToggle;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState<
@@ -244,6 +253,19 @@ export function LoginWidget({
     | { kind: "import" }
   >({ kind: "picker" });
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const widget = useRef<HTMLDivElement>(null);
+  const guided = !!guide;
+  useEffect(() => {
+    if (!guided || !widget.current) return;
+    const dialog = widget.current.closest<HTMLElement>('[role="dialog"]');
+    if (dialog) {
+      dialog.scrollTop = 0;
+      if (dialog.parentElement) dialog.parentElement.scrollTop = 0;
+    }
+    widget.current.querySelector<HTMLElement>('h2[tabindex]')?.focus({ preventScroll: true });
+  }, [guided, view.kind]);
+  const clearError = () => { setError(null); guide?.cancelRetry?.(); };
+  const back = () => { clearError(); setView({ kind: "picker" }); };
 
   const onErr = (msg: string) => {
     setError(msg);
@@ -324,6 +346,7 @@ export function LoginWidget({
       return (
         <Nip07Method
           key="nip07"
+          {...(guide ? { copy: guide.methods.nip07 } : {})}
           onError={onErr}
           onAttached={attachedFor("nip07")}
           {...(methodIcons?.nip07 !== undefined ? { icon: methodIcons.nip07 } : {})}
@@ -343,12 +366,12 @@ export function LoginWidget({
         type="button"
         className={cx("nui-method-button", primary && "nui-method-primary", classes?.method)}
         style={styles?.method}
-        onClick={() => setView({ kind: words.view })}
+        onClick={() => { setError(null); setView({ kind: words.view }); }}
       >
         <span className={cx("nui-method-icon", classes?.methodIcon)} aria-hidden>{words.icon}</span>
         <span className={cx("nui-method-text", classes?.methodText)}>
-          <span className={cx("nui-method-label", classes?.methodLabel)}>{words.label}</span>
-          <span className={cx("nui-method-hint", classes?.methodHint)}>{words.hint}</span>
+          <span className={cx("nui-method-label", classes?.methodLabel)}>{guide?.methods[m].label ?? words.label}</span>
+          <span className={cx("nui-method-hint", classes?.methodHint)}>{guide?.methods[m].hint ?? words.hint}</span>
         </span>
       </button>
     );
@@ -366,12 +389,14 @@ export function LoginWidget({
         : DEFAULT_NO_EXTENSION_CTA;
 
   return (
-    <div className={cx("nui-widget", classes?.root)} style={styles?.root}>
+    <div ref={widget} className={cx("nui-widget", classes?.root)} style={styles?.root} data-view={view.kind}>
+      {(!guide || view.kind === "picker") && <>
       {slots?.header}
 
       <div>
         {title && (
           <h2
+            tabIndex={guide ? -1 : undefined}
             className={cx("nui-widget-title", classes?.title)}
             style={styles?.title}
           >
@@ -389,10 +414,13 @@ export function LoginWidget({
       </div>
 
       {slots?.beforeMethods}
+      </>}
+      {guide && (view.kind === "import" || view.kind === "nip46-form") &&
+        guide.stepHeader(view.kind === "import" ? "import" : "nip46", back)}
 
       {error && (
-        <div className={cx("nui-error", classes?.error)} style={styles?.error}>
-          {error}
+        <div role="alert" className={cx("nui-error", classes?.error)} style={styles?.error}>
+          {guide?.errorMessage(error) ?? error}
         </div>
       )}
 
@@ -406,7 +434,7 @@ export function LoginWidget({
             fontSize: 13,
           }}
         >
-          <span className="nui-spinner" /> Signing in…
+          <span className="nui-spinner" /> {guide?.translate("Signing in…") ?? "Signing in…"}
         </div>
       )}
 
@@ -594,7 +622,7 @@ export function LoginWidget({
           connectionOptions={nip46Connection}
           onError={onErr}
           onAttached={attachedFor("nip46")}
-          onBack={() => setView({ kind: "picker" })}
+          {...(guide ? { translate: guide.translate, clearError, retryQr: guide.retryQr ?? 0 } : { onBack: back })}
           {...(nip46Relays ? { nostrConnectRelays: nip46Relays } : {})}
           {...(nip46Metadata ? { metadata: nip46Metadata } : {})}
           {...(nip46Perms ? { perms: nip46Perms } : {})}
@@ -604,7 +632,9 @@ export function LoginWidget({
         <GenerateMethod
           onError={onErr}
           onAttached={attachedFor("generate")}
-          onBack={() => setView({ kind: "picker" })}
+          onBack={back}
+          showRememberToggle={showRememberToggle}
+          {...(guide ? { renderSetup: guide.setup } : {})}
           profileSetup={profileSetup}
           requireKeyDownload={requireKeyDownload}
           {...(keyFilePrefix ? { keyFilePrefix } : {})}
@@ -615,7 +645,9 @@ export function LoginWidget({
         <ImportMethod
           onError={onErr}
           onAttached={attachedFor("import")}
-          onBack={() => setView({ kind: "picker" })}
+          onBack={back}
+          showRememberToggle={showRememberToggle}
+          {...(guide ? { guide, clearError: () => setError(null) } : {})}
           allowKeyFile={allowKeyFile}
         />
       )}
