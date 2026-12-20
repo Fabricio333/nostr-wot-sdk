@@ -98,7 +98,11 @@ export function GenerateMethod({
 
   const download = () => {
     downloadKeyFile(generated.nsec, generated.npub, keyFilePrefix);
+    if (requireKeyDownload) setAcknowledged(false);
     setDownloaded(true);
+  };
+  const acknowledge = (checked: boolean) => {
+    setAcknowledged(checked && (!requireKeyDownload || downloaded));
   };
 
   const attach = async () => {
@@ -164,7 +168,7 @@ export function GenerateMethod({
 
   if (renderSetup) {
     return renderSetup({
-      nsec: generated.nsec, downloaded, download, acknowledged, acknowledge: setAcknowledged, back: onBack,
+      nsec: generated.nsec, downloaded, download, acknowledged, acknowledge, back: onBack,
       finish: async () => {
         if (acknowledged && (!requireKeyDownload || downloaded)) await attach();
       },
@@ -292,12 +296,12 @@ export function GenerateMethod({
           onClick={download}
           style={{ width: "100%", justifyContent: "center" }}
         >
-          {downloaded ? "✓ Key file saved (download again)" : "⬇ Download your key file"}
+          {downloaded ? "Download again" : "⬇ Download your key file"}
         </button>
       )}
       {requireKeyDownload && !downloaded && (
         <p className="nui-key-download-hint" style={{ margin: 0, fontSize: 13, color: "var(--nui-muted)" }}>
-          Save it somewhere safe. To log in again, upload it or paste the nsec inside.
+          Download the file to continue. Keep it private and check where it was saved.
         </p>
       )}
 
@@ -305,7 +309,8 @@ export function GenerateMethod({
         <input
           type="checkbox"
           checked={acknowledged}
-          onChange={(e) => setAcknowledged(e.target.checked)}
+          disabled={requireKeyDownload && !downloaded}
+          onChange={(e) => acknowledge(e.target.checked)}
           style={{ marginTop: 3 }}
         />
         <span>

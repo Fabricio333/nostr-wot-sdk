@@ -32,6 +32,9 @@ describe('create-first layout', () => {
     expect(onLogin).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText('Save'));
     fireEvent.click(screen.getByText('Finish'));
+    expect(onLogin).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Confirm'));
+    fireEvent.click(screen.getByText('Finish'));
     await waitFor(() => expect(onLogin).toHaveBeenCalledOnce());
   });
 
@@ -61,10 +64,15 @@ describe('create-first layout', () => {
     widget();
     fireEvent.click(screen.getByText('Create a new account'));
     const cont = screen.getByText('Continue') as HTMLButtonElement;
-    fireEvent.click(screen.getByRole('checkbox', { name: /I have backed up/ }));
+    const box = screen.getByRole('checkbox', { name: /I have backed up/ }) as HTMLInputElement;
+    expect(box.disabled).toBe(true);
     expect(cont.disabled).toBe(true);
     fireEvent.click(screen.getByText('⬇ Download your key file'));
+    expect(cont.disabled).toBe(true);
+    fireEvent.click(box);
     expect(cont.disabled).toBe(false);
+    fireEvent.click(screen.getByText('Download again'));
+    expect(cont.disabled).toBe(true);
   });
 
   it('logs in from an uploaded key file', async () => {
