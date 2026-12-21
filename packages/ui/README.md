@@ -7,6 +7,7 @@ Headless React UI for Nostr — login modal/widget, session provider, themable v
 | `<NostrSessionProvider>` | Holds the active signer + pubkey; sets the `data-nui-root` styling scope |
 | `<LoginButton>` | Pill button that opens the login modal; renders nothing once signed in |
 | `<LoginModal>` | Portal-based modal wrapping the login widget |
+| `<GuidedLoginModal>` | Temporary signer, backup, import confirmation, profile setup and signing-only mode |
 | `<LoginWidget>` | Inline form: NIP-07 / NIP-46 / generate / import |
 
 Backed by `nostr-wot-sdk/signers` for the four login methods. Reads/writes the same session context that `@nostr-wot/dm`, `nostr-wot-sdk/blossom`, and `@nostr-wot/wallet` consume — so once the user signs in here, every other hook in the SDK has the signer.
@@ -233,6 +234,34 @@ The `nip46` method has two pairing flows, switchable via tabs in the UI:
 - **Paste URI** (`bunker://`) — the user copies a `bunker://` URI from their signer app and pastes it. Best when the signer is on the same device.
 
 Auth-URL prompts (`"Approve in your signer app"`) appear automatically as a green banner above the QR/form when the bunker requests user approval mid-flow. The banner links straight to the URL the bunker provided.
+
+#### Guided onboarding and profile edits (Obelisk fork)
+
+Use `GuidedLoginModal` under `NostrSessionProvider` for a dialog that owns a temporary signer. It never adopts that signer into the shared session. It keeps pairing state in memory and releases the signer on cancellation, unmount or successful completion. Use the original `LoginModal` for a persistent session or when the app needs pairing material for its own vault.
+
+```tsx
+<GuidedLoginModal
+  open={open} onClose={close}
+  guide={{ ...labels, setup: controls => <Backup {...controls} /> }}
+  confirmImport={({ confirm, back }) => <ImportNotice confirm={confirm} back={back} />}
+  profile={{
+    required: true,
+    isMissing: async key => (await readProfile(key)) === null,
+    publish: publishProfile,
+    errorMessage: explainProfileError,
+    render: controls => <ProfileForm {...controls} />,
+  }}
+  onComplete={async ({ signer, pubkey, signal }) => authenticate(signer, pubkey, signal)}
+/>
+```
+
+The host provides localized `guide` slots as for `LoginModal`. Treat `setup` as trusted UI: its controls include the private key. Call `download`, `acknowledge(true)` and `finish` in that order. The dialog enforces both backup checks. The optional import notice must call `confirm` before the imported signer can be used.
+
+`ProfileSetupControls` provides the draft (`name`, `about`, `images`, setters and preparation flags), `publish`, `back`, `busy`, `error`, and `enter` for the final `ready` screen. Render a skip action only when `skip` exists. `required` defaults to false. When true, a generated key needs a nonblank name and a successful publish before entry. Existing accounts only see optional setup when `isMissing` resolves to `true`; a failed lookup bypasses setup. Omit `profile` to proceed directly after backup. The host's `ProfilePublisher` owns relay selection, media uploads, checking for concurrent changes and verifying the signed event. Resolve with the published `{ metadata, ... }` snapshot after relay acceptance, or reject to allow retry.
+
+For editing, mount `useProfileEditor({ pubkey, read, publish, errorMessage, readError, wrongAccount })` in a parent keyed by pubkey. Call `sign()` to enter `stage === 'sign'`. Render the guided dialog with `signing={{ pubkey, onMismatch: editor.mismatch }}`, `onComplete={editor.save}`, `onClose={editor.back}` and `closeOnSuccess={false}`. This excludes generation and checks the signer key before handing it the draft. `editor.switchAccount()` enters `stage === 'switch'`: omit `signing` and supply the application's authentication callback. Dismissing either picker with `editor.back()` preserves the original draft. A mode change starts a fresh picker.
+
+Await all work in `onComplete` and honor the account's abort signal. The dialog calls `onClose` on success unless `closeOnSuccess={false}` is set for a host that replaces it. `useProfileShare(pubkey, npub => profileURL, manualCopy)` provides `npub`, `url`, `copyNpub()`, `share(title)` and `copied`. Share falls back to copying the URL unless the user cancelled.
 
 #### Profile setup
 

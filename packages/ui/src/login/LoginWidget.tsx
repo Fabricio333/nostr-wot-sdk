@@ -205,7 +205,14 @@ const DEFAULT_NO_EXTENSION_CTA: ReactNode = (
  * handshake (when `authBaseUrl` is set) and `onLogin` run after the
  * signer is attached and before the widget signals success.
  */
-export function LoginWidget({
+export function LoginWidget(props: LoginWidgetProps) {
+  return <LoginWidgetContent {...props} />;
+}
+
+// The guided dialog owns a temporary signer. It must not change the session
+// while a user is confirming an import, editing a profile or switching accounts.
+export function LoginWidgetContent({
+  onCandidate,
   title = "Sign in to Nostr",
   subtitle,
   slots,
@@ -236,7 +243,7 @@ export function LoginWidget({
   nip46Connection,
   classes,
   styles,
-}: LoginWidgetProps) {
+}: LoginWidgetProps & { onCandidate?: LoginWidgetProps['onLogin'] }) {
   const login = useLogin();
   const logout = useLogout();
   const createFirst = layout === "create-first";
@@ -254,6 +261,8 @@ export function LoginWidget({
   >({ kind: "picker" });
   const [showAdvanced, setShowAdvanced] = useState(false);
   const widget = useRef<HTMLDivElement>(null);
+  const currentView = useRef(view);
+  useEffect(() => { currentView.current = view; }, [view]);
   const guided = !!guide;
   useEffect(() => {
     if (!guided || !widget.current) return;
@@ -268,6 +277,7 @@ export function LoginWidget({
   const back = () => { clearError(); setView({ kind: "picker" }); };
 
   const onErr = (msg: string) => {
+    if (onCandidate && (!widget.current || currentView.current !== view)) return;
     setError(msg);
     onError?.(msg);
   };
@@ -289,6 +299,11 @@ export function LoginWidget({
     setError(null);
     let signerInContext = false;
     try {
+      if (onCandidate) {
+        if (!widget.current || currentView.current !== view) return await signer.close?.();
+        await onCandidate({ signer, pubkey, method });
+        return;
+      }
       await login(signer);
       signerInContext = true;
 
@@ -652,8 +667,7 @@ export function LoginWidget({
         />
       )}
 
-      {slots?.afterMethods}
-      {slots?.footer}
+      {(!onCandidate || view.kind === 'picker') && <>{slots?.afterMethods}{slots?.footer}</>}
     </div>
   );
 }

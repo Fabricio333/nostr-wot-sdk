@@ -223,6 +223,9 @@ export function Nip46Method({
         clientNsec: exportedClientNsec,
       });
       if (!current()) { await signer.close(); return; }
+      // cancel() also closes an already paired signer. Once handed off, the
+      // recipient owns its lifetime, even when it unmounts this QR panel.
+      handleRef.current = null;
       await onAttached(signer, pubkey, {
         bunkerUri: synthesizeBunkerUri(signer.bunkerPubkey, signer.relays),
         clientNsec: exportedClientNsec,
