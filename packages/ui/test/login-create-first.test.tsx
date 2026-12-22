@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { generateSecretKey, getPublicKey, nip19 } from 'nostr-tools';
 import { LoginWidget } from '../src/login/LoginWidget';
+import { SignInProgress } from '../src';
 import { NostrSessionProvider } from '../src/session-shell';
 import { extractSecretKey, keyFileName, keyFileText } from '../src/login/key-file';
 
@@ -12,6 +13,13 @@ const widget = (props: Parameters<typeof LoginWidget>[0] = {}) =>
 const labels = () => [...document.querySelectorAll('.nui-method-label')].map((e) => e.textContent?.trim());
 
 describe('create-first layout', () => {
+  it('exports the same accessible signing state for host-owned confirmation steps', () => {
+    render(<SignInProgress>Entrando…</SignInProgress>);
+    const status = screen.getByRole('status');
+    expect(status.textContent).toBe('Entrando…');
+    expect(status.querySelector('.nui-signing-emblem')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
   it('replaces method controls with a status only while the app adopts the signer', async () => {
     let done!: () => void;
     const onLogin = () => new Promise<void>(resolve => { done = resolve; });

@@ -8,6 +8,7 @@ Headless React UI for Nostr — login modal/widget, session provider, themable v
 | `<LoginButton>` | Pill button that opens the login modal; renders nothing once signed in |
 | `<LoginModal>` | Portal-based modal wrapping the login widget |
 | `<GuidedLoginModal>` | Temporary signer, backup, import confirmation, profile setup and signing-only mode |
+| `<SignInProgress>` | The login widget's themed status for apps that finish signing in on their own screen. Pass a localized label as children. |
 | `<LoginWidget>` | Inline form: NIP-07 / NIP-46 / generate / import |
 
 Backed by `nostr-wot-sdk/signers` for the four login methods. Reads/writes the same session context that `@nostr-wot/dm`, `nostr-wot-sdk/blossom`, and `@nostr-wot/wallet` consume — so once the user signs in here, every other hook in the SDK has the signer.
