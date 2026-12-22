@@ -424,6 +424,11 @@
   gap: 12px;
   align-items: center;
 }
+.nui-qr-wrap > .nui-btn-full {
+  box-sizing: border-box;
+  white-space: normal;
+  text-align: center;
+}
 /* Share one centered cell. Retry stays independent of the copy button and
  * ignores legacy top/left offsets, even when the code shrinks to fit. */
 .nui-qr-surface {

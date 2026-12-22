@@ -48,6 +48,7 @@ describe('native NIP-46 connection actions', () => {
     expect(surface.placeItems).toBe('center');
     expect(overlay.gridArea).toBe('1 / 1');
     expect(getComputedStyle(copy).gridArea).toBe(overlay.gridArea);
+    expect(getComputedStyle(screen.getByRole('link')).boxSizing).toBe('border-box');
     expect(overlay.position).toBe('static');
     expect(overlay.marginLeft).toBe('0px');
     expect([overlay.width, overlay.height]).toEqual(['44px', '44px']);
