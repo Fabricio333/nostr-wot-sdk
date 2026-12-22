@@ -75,6 +75,18 @@ it('shows a single localized status during entry and keeps the profile on failur
   expect(screen.getByText('Enter')).toBeTruthy();
 });
 
+it('carries the provider theme through the portal without resetting page-level tokens', () => {
+  const show = () => <NostrSessionProvider theme="la-crypta" autoRestore={false}>
+    <GuidedLoginModal open onClose={vi.fn()} guide={guide} onComplete={vi.fn()} />
+  </NostrSessionProvider>;
+  const app = render(show());
+  const root = () => screen.getByRole('dialog').closest('[data-nui-root]');
+  expect(root()?.getAttribute('data-nui-theme')).toBe('la-crypta');
+  document.body.setAttribute('data-nui-root', '');
+  try { app.rerender(show()); expect(root()).toBe(document.body); }
+  finally { document.body.removeAttribute('data-nui-root'); }
+});
+
 it('announces pending account lookup and aborts on dismissal', async () => {
   const isMissing = vi.fn((_key: string, _signal: AbortSignal) => new Promise<boolean>(() => {}));
   render(modal({ profile: { ...profile, isMissing }, guide: { ...guide, translate: s => s === 'Signing in…' ? 'Entrando…' : s } }));

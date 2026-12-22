@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useContext, useEffect, useRef, type ReactNode } from "react";
+import { ModalTheme } from '../modal-theme';
 import { createPortal } from "react-dom";
 import { cx, ms } from "../utils";
 import type { ClassSlots, ModalSlot, StyleSlots } from "../types";
@@ -39,6 +40,7 @@ export function Modal({
   classes,
   styles,
 }: ModalProps) {
+  const theme = useContext(ModalTheme);
   const previouslyFocused = useRef<HTMLElement | null>(null);
   const dialog = useRef<HTMLDivElement>(null);
 
@@ -76,8 +78,12 @@ export function Modal({
   if (!open) return null;
   if (typeof document === "undefined") return null;
 
+  // Preserve global host overrides when the page already supplies a theme root.
+  const needsRoot = theme && !document.body.closest('[data-nui-root]');
   const overlay = (
     <div
+      data-nui-root={needsRoot ? '' : undefined}
+      data-nui-theme={needsRoot && theme !== 'system' ? theme : undefined}
       className={cx("nui-modal-overlay", classes?.overlay)}
       style={styles?.overlay}
       onClick={(e) => {
