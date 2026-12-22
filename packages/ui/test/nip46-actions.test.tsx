@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { StrictMode } from 'react';
 import { SignerStorageProvider } from '../src/signer-storage-context';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -30,6 +32,27 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('native NIP-46 connection actions', () => {
+  it('centers the independent retry target over the code even with legacy host offsets', async ({ onTestFinished }) => {
+    const sheet = document.createElement('style');
+    sheet.textContent = readFileSync(join(import.meta.dirname, '../src/styles.css'), 'utf8') +
+      '.host .nui-qr-retry { left: 100%; top: 0; margin-left: 6px; transform: none; }';
+    document.head.append(sheet);
+    onTestFinished(() => sheet.remove());
+    render(<div className="host"><Signer options={{ labels: { regenerate: 'Regenerar código' } }} /></div>);
+    const retry = await screen.findByRole('button', { name: 'Regenerar código' });
+    const copy = screen.getByRole('button', { name: 'Copy connection URI from QR code' });
+    expect(retry.parentElement).toBe(copy.parentElement);
+    const surface = getComputedStyle(copy.parentElement!);
+    const overlay = getComputedStyle(retry);
+    expect(surface.display).toBe('grid');
+    expect(surface.placeItems).toBe('center');
+    expect(overlay.gridArea).toBe('1 / 1');
+    expect(getComputedStyle(copy).gridArea).toBe(overlay.gridArea);
+    expect(overlay.position).toBe('static');
+    expect(overlay.marginLeft).toBe('0px');
+    expect([overlay.width, overlay.height]).toEqual(['44px', '44px']);
+  });
+
   it('drops a failed pairing and retries without leaving the signer screen', async () => {
     let reject!: (err: Error) => void;
     vi.mocked(Nip46Signer.startNostrConnect).mockImplementationOnce(() => ({

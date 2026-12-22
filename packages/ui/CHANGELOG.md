@@ -1,5 +1,9 @@
 # @nostr-wot/ui
 
+## 2.0.1-obelisk.10 (Obelisk fork)
+
+- Keep the 44 px NIP-46 refresh button centered on the QR code at every screen size. Pressing it replaces the pairing without copying the old link.
+
 ## 2.1.0
 
 ### Minor Changes
