@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { generateSecretKey, getPublicKey, nip19 } from 'nostr-tools';
 import { LoginWidget } from '../src/login/LoginWidget';
+import { SignInProgress } from '../src';
 import { NostrSessionProvider } from '../src/session-shell';
 import { extractSecretKey, keyFileName, keyFileText } from '../src/login/key-file';
 
@@ -12,6 +13,52 @@ const widget = (props: Parameters<typeof LoginWidget>[0] = {}) =>
 const labels = () => [...document.querySelectorAll('.nui-method-label')].map((e) => e.textContent?.trim());
 
 describe('create-first layout', () => {
+  it('exports the same accessible signing state for host-owned confirmation steps', () => {
+    render(<SignInProgress>Entrando…</SignInProgress>);
+    const status = screen.getByRole('status');
+    expect(status.textContent).toBe('Entrando…');
+    expect(status.querySelector('.nui-signing-emblem')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('replaces method controls with a status only while the app adopts the signer', async () => {
+    let done!: () => void;
+    const onLogin = () => new Promise<void>(resolve => { done = resolve; });
+    widget({ methods: ['import'], onLogin, showRememberToggle: false });
+    fireEvent.click(screen.getByText('Private key or key file'));
+    const file = new File([nip19.nsecEncode(generateSecretKey())], 'backup.txt');
+    fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [file] } });
+    expect((await screen.findByRole('status')).textContent).toBe('Signing in…');
+    expect(screen.queryByRole('button')).toBeNull();
+    done();
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+  });
+
+  it('keeps a guided setup behind both backup checks and never paints the key by default', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const onLogin = vi.fn();
+    const method = { label: 'New account', hint: 'Start here' };
+    widget({ methods: ['generate'], onLogin, guide: {
+      methods: { generate: method, import: method, nip46: method, nip07: method },
+      stepHeader: () => null, fileIcon: null, translate: s => s, errorMessage: s => s,
+      closeLabel: 'Close', dialogLabel: 'Welcome',
+      setup: s => <><button onClick={s.download}>Save</button><button onClick={() => s.acknowledge(true)}>Confirm</button><button onClick={s.finish}>Finish</button></>,
+    } });
+    fireEvent.click(screen.getByText('New account'));
+    expect(document.body.textContent).not.toContain('nsec1');
+    fireEvent.click(screen.getByText('Finish'));
+    fireEvent.click(screen.getByText('Confirm'));
+    fireEvent.click(screen.getByText('Finish'));
+    expect(onLogin).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Save'));
+    fireEvent.click(screen.getByText('Finish'));
+    expect(onLogin).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Confirm'));
+    fireEvent.click(screen.getByText('Finish'));
+    await waitFor(() => expect(onLogin).toHaveBeenCalledOnce());
+  });
+
   it('leads with Create a new account, then the existing-account ways in, without an extension when none is installed', () => {
     widget();
     expect(labels()).toEqual(['Create a new account', 'Private key or key file', 'Remote signer (bunker)']);
@@ -38,10 +85,15 @@ describe('create-first layout', () => {
     widget();
     fireEvent.click(screen.getByText('Create a new account'));
     const cont = screen.getByText('Continue') as HTMLButtonElement;
-    fireEvent.click(screen.getByRole('checkbox', { name: /I have backed up/ }));
+    const box = screen.getByRole('checkbox', { name: /I have backed up/ }) as HTMLInputElement;
+    expect(box.disabled).toBe(true);
     expect(cont.disabled).toBe(true);
     fireEvent.click(screen.getByText('⬇ Download your key file'));
+    expect(cont.disabled).toBe(true);
+    fireEvent.click(box);
     expect(cont.disabled).toBe(false);
+    fireEvent.click(screen.getByText('Download again'));
+    expect(cont.disabled).toBe(true);
   });
 
   it('logs in from an uploaded key file', async () => {
