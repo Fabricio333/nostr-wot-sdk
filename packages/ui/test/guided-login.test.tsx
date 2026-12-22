@@ -62,6 +62,28 @@ it('keeps one key through backup, requires a name and successful publication, an
   expect(localStorage.getItem(SIGNER_STORAGE_KEY_NSEC)).toBeNull();
 });
 
+it('shows a single localized status during entry and keeps the profile on failure', async () => {
+  let fail!: (error: Error) => void;
+  const onComplete = vi.fn(() => new Promise<void>((_, reject) => { fail = reject; }));
+  render(modal({ onComplete, pendingLabel: 'Entrando…', profile: { ...profile, required: false } }));
+  create(); await screen.findByText('Skip'); click('Skip'); click('Enter');
+  expect((await screen.findByRole('status')).textContent).toBe('Entrando…');
+  expect(screen.queryByText('Enter')).toBeNull();
+  fail(new Error('Offline'));
+  await screen.findByText('Offline');
+  expect(screen.queryByRole('status')).toBeNull();
+  expect(screen.getByText('Enter')).toBeTruthy();
+});
+
+it('announces pending account lookup and aborts on dismissal', async () => {
+  const isMissing = vi.fn((_key: string, _signal: AbortSignal) => new Promise<boolean>(() => {}));
+  render(modal({ profile: { ...profile, isMissing }, guide: { ...guide, translate: s => s === 'Signing in…' ? 'Entrando…' : s } }));
+  await importFile();
+  expect((await screen.findByRole('status')).textContent).toBe('Entrando…');
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  expect(isMissing.mock.calls[0][1].aborted).toBe(true);
+});
+
 it('allows a host to offer optional setup', async () => {
   const onComplete = vi.fn();
   render(modal({ profile: { ...profile, required: false }, onComplete }));

@@ -6,6 +6,7 @@ import { Modal } from '../primitives/Modal';
 import { SIGNER_STORAGE_KEY_NIP46, type SignerStorage } from '../signer-storage';
 import { SignerStorageProvider } from '../signer-storage-context';
 import { LoginWidgetContent, type LoginWidgetProps } from './LoginWidget';
+import { SignInProgress } from './SignInProgress';
 import { useProfileDraft, type LoginAccount, type ProfilePublisher, type ProfileSnapshot } from './profile';
 
 interface Navigation {
@@ -52,13 +53,15 @@ export interface GuidedLoginModalProps<T extends ProfileSnapshot> extends Pick<L
   onComplete: (account: LoginAccount) => Promise<void>;
 }
 
-function ProfileStep<T extends ProfileSnapshot>({ account, setup, back, finish }: {
+function ProfileStep<T extends ProfileSnapshot>({ account, setup, back, finish, progress }: {
+  progress: ReactNode;
   account: LoginAccount; setup: Setup<T>; back: () => void; finish: () => Promise<void>;
 }) {
   const draft = useProfileDraft();
   const [initial, setInitial] = useState<T | null>(null);
   const [ready, setReady] = useState(false);
   const [working, setWorking] = useState(false);
+  const [entering, setEntering] = useState(false);
   const locked = useRef(false);
   const generated = account.method === 'generate';
   const canSkip = !generated || !setup.required || !!initial;
@@ -70,7 +73,10 @@ function ProfileStep<T extends ProfileSnapshot>({ account, setup, back, finish }
     locked.current = true;
     draft.setError(''); setWorking(true);
     try {
-      if (entering) return await finish();
+      if (entering) {
+        setEntering(true);
+        try { return await finish(); } finally { setEntering(false); }
+      }
       const result = await setup.publish({ ...account, initial, name, about: draft.about.trim(),
         images: draft.images, onboarding: true });
       if (!account.signal.aborted) { setInitial(result); draft.setImages({}); setReady(true); }
@@ -78,6 +84,7 @@ function ProfileStep<T extends ProfileSnapshot>({ account, setup, back, finish }
       if (!account.signal.aborted) draft.setError(entering && err instanceof Error ? err.message : setup.errorMessage(err));
     } finally { locked.current = false; setWorking(false); }
   }
+  if (entering) return progress;
   return setup.render({ ...draft, pubkey: account.pubkey, generated, initial, busy, ready,
     publish: () => run(false), enter: () => run(true),
     skip: canSkip ? () => { if (!busy) { draft.setError(''); setReady(true); } } : undefined,
@@ -179,12 +186,13 @@ function Dialog<T extends ProfileSnapshot>({ open, onClose, closeOnSuccess = tru
   }
 
   const account = active.current?.account;
+  const progress = <SignInProgress>{pendingLabel ?? guide.translate('Signing in…')}</SignInProgress>;
   const setup = step === 'profile' && profile && account ?
-    <ProfileStep account={account} setup={profile} back={back} finish={() => complete(account)} /> : null;
+    <ProfileStep account={account} setup={profile} back={back} finish={() => complete(account)} progress={progress} /> : null;
   // Keep GenerateMethod mounted so Back returns to the same downloaded key.
   const panel = step === 'confirm' && confirmImport && account ?
     confirmImport({ back, confirm: () => proceed(account) }) :
-    step === 'pending' ? <p role="status">{pendingLabel ?? guide.translate('Signing in…')}</p> :
+    step === 'pending' ? progress :
     account?.method !== 'generate' ? setup : null;
   return <SignerStorageProvider storage={storage}>
     <Modal open={open} onClose={close} aria-label={guide.dialogLabel} closeLabel={guide.closeLabel} closeOnOverlay={false}>

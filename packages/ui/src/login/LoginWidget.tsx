@@ -14,6 +14,7 @@ import { Nip46Method } from "./methods/Nip46Method";
 import type { Nip46ConnectionOptions } from "./methods/Nip46ConnectionActions";
 import { GenerateMethod, type GenerateMethodProps } from "./methods/GenerateMethod";
 import { ImportMethod } from "./methods/ImportMethod";
+import { SignInProgress } from './SignInProgress';
 
 export interface LoginWidgetSlotsProp {
   /** Above the title — usually a logo or app name. */
@@ -403,8 +404,11 @@ export function LoginWidgetContent({
         ? noExtensionCta
         : DEFAULT_NO_EXTENSION_CTA;
 
-  return (
-    <div ref={widget} className={cx("nui-widget", classes?.root)} style={styles?.root} data-view={view.kind}>
+  // Keep the key and pairing mounted across a failed handoff. GuidedLoginModal owns its own progress.
+  const pending = busy && !onCandidate;
+  return (<>
+    {pending && <SignInProgress>{guide?.translate('Signing in…') ?? 'Signing in…'}</SignInProgress>}
+    <div ref={widget} className={cx("nui-widget", classes?.root)} style={pending ? { display: 'none' } : styles?.root} data-view={view.kind}>
       {(!guide || view.kind === "picker") && <>
       {slots?.header}
 
@@ -436,20 +440,6 @@ export function LoginWidgetContent({
       {error && (
         <div role="alert" className={cx("nui-error", classes?.error)} style={styles?.error}>
           {guide?.errorMessage(error) ?? error}
-        </div>
-      )}
-
-      {busy && view.kind !== "picker" && (
-        <div
-          style={{
-            display: "flex",
-            gap: 8,
-            alignItems: "center",
-            color: "var(--nui-muted)",
-            fontSize: 13,
-          }}
-        >
-          <span className="nui-spinner" /> {guide?.translate("Signing in…") ?? "Signing in…"}
         </div>
       )}
 
@@ -669,5 +659,5 @@ export function LoginWidgetContent({
 
       {(!onCandidate || view.kind === 'picker') && <>{slots?.afterMethods}{slots?.footer}</>}
     </div>
-  );
+  </>);
 }

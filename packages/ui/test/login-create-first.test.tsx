@@ -12,6 +12,19 @@ const widget = (props: Parameters<typeof LoginWidget>[0] = {}) =>
 const labels = () => [...document.querySelectorAll('.nui-method-label')].map((e) => e.textContent?.trim());
 
 describe('create-first layout', () => {
+  it('replaces method controls with a status only while the app adopts the signer', async () => {
+    let done!: () => void;
+    const onLogin = () => new Promise<void>(resolve => { done = resolve; });
+    widget({ methods: ['import'], onLogin, showRememberToggle: false });
+    fireEvent.click(screen.getByText('Private key or key file'));
+    const file = new File([nip19.nsecEncode(generateSecretKey())], 'backup.txt');
+    fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [file] } });
+    expect((await screen.findByRole('status')).textContent).toBe('Signing in…');
+    expect(screen.queryByRole('button')).toBeNull();
+    done();
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+  });
+
   it('keeps a guided setup behind both backup checks and never paints the key by default', async () => {
     URL.createObjectURL = vi.fn(() => 'blob:x');
     URL.revokeObjectURL = vi.fn();
