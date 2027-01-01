@@ -1,14 +1,12 @@
 # @nostr-wot/ui
 
-## 2.0.1-obelisk.10 (Obelisk fork)
+## 3.1.0
 
-- Keep the 44 px NIP-46 refresh button centered on the QR code at every screen size. Pressing it replaces the pairing without copying the old link.
+Add optional guided sign-in with temporary signers, key backup and import confirmation, profile setup and an accessible progress indicator. Center the NIP-46 refresh button on the QR code and keep it separate from the copy action.
 
-## 2.1.0
+## 3.0.0
 
-### Minor Changes
-
-- [`bca7840`](https://github.com/nostr-wot/nostr-wot-sdk/commit/bca784043eeeb2d9e7091ef868e1d316f4798ea3) - Login widget: a `layout="create-first"` option that leads with "Create a new account" and puts the ways in for an existing account under an "I already have an account" divider, in `methods` order; `hideUnavailableNip07` to leave the browser-extension method out when no `window.nostr` is there (checked again for a few seconds and on focus); `requireKeyDownload` so a new account's key file must be saved before Continue; and "Upload key file" on the import step (`allowKeyFile`, default on), which reads the nsec back out of that file. `extractSecretKey`, `keyFileText`, `keyFileName` and `downloadKeyFile` are exported. The browser-extension method names the Nostr WoT extension first ("NIP-07: Nostr WoT, Alby, nos2x"), as does its no-extension error.
+Connect login controls to the shared SDK session. Persistence now requires an explicit storage adapter. Local signer generation and import use the identity package.
 
 ## 2.0.1
 

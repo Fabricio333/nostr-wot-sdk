@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { PrivateKeySigner, type NostrSigner } from "nostr-wot-sdk/signers";
-import { SIGNER_STORAGE_KEY_NSEC } from "../../signer-storage";
+import type { NostrSigner } from "nostr-wot-sdk/signers";
+import { noSignerStorage, SIGNER_STORAGE_KEY_NSEC } from "../../signer-storage";
 import { useSignerStorage } from "../../signer-storage-context";
 import { extractSecretKey } from "../key-file";
 
@@ -13,11 +13,11 @@ export interface ImportMethodExtras {
 }
 
 export function ImportMethod({
+  showRememberToggle = true,
   onError,
   onAttached,
   onBack,
   allowKeyFile = true,
-  showRememberToggle = true,
   guide,
   clearError,
 }: {
@@ -37,6 +37,7 @@ export function ImportMethod({
 }) {
   const storage = useSignerStorage();
   const [value, setValue] = useState("");
+  const canRemember = showRememberToggle && storage !== noSignerStorage;
   const [remember, setRemember] = useState(false);
   const [busy, setBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -55,8 +56,10 @@ export function ImportMethod({
       const key = extractSecretKey(trimmed);
       if (!key) throw new Error("Paste an nsec1… or a 64-char hex private key.");
       const { secretKey, nsec } = key;
+      const { PrivateKeySigner } = await import("@nostr-wot/identity/signing");
+      if (!mounted.current) return;
       const signer = new PrivateKeySigner(secretKey);
-      if (remember) {
+      if (canRemember && remember) {
         try {
           await storage.setItem(SIGNER_STORAGE_KEY_NSEC, nsec);
         } catch {
@@ -131,7 +134,7 @@ export function ImportMethod({
         onKeyDown={(e) => { if (e.key === "Enter" && !busy) void submit(); }}
       />
 
-      {showRememberToggle && <label
+      {canRemember && <label
         style={{
           display: "flex",
           gap: 8,

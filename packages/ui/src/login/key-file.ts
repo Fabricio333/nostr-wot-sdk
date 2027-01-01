@@ -1,4 +1,4 @@
-import { nip19 } from "nostr-tools";
+import { getPublicKey, nip19 } from "nostr-tools";
 
 /**
  * The backup file a new account downloads (`GenerateMethod`) and that
@@ -27,27 +27,30 @@ export function downloadKeyFile(nsec: string, npub: string, prefix?: string): vo
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-const NSEC = /nsec1[02-9ac-hj-np-z]{58}/i;
-const HEX = /^\s*([0-9a-f]{64})\s*$/im;
+const NSEC = /^nsec1[02-9ac-hj-np-z]{58}$/i;
+const HEX = /^[0-9a-f]{64}$/i;
 
-/**
- * The private key in a pasted value or a key file's text: the first valid
- * nsec anywhere in it, else a line that is exactly 64 hex characters.
- * Returns `null` when there is none (an npub alone is not a key).
- */
+/** Accept one nsec or a bare hex secret. Never pick an arbitrary key from a multi-account file. */
 export function extractSecretKey(text: string): { secretKey: Uint8Array; nsec: string } | null {
-  const bech = text.match(NSEC)?.[0];
-  if (bech) {
-    try {
-      const decoded = nip19.decode(bech.toLowerCase());
-      if (decoded.type === "nsec") return { secretKey: decoded.data, nsec: nip19.nsecEncode(decoded.data) };
-    } catch {
-      /* not a valid nsec: fall through to hex */
+  const trimmed = text.trim();
+  const lines = trimmed.split(/\r?\n/).map(line => line.trim());
+  const candidates = lines.filter(line => /^nsec1/i.test(line) || HEX.test(line));
+  if (candidates.length !== 1) return null;
+  const [key] = candidates;
+  try {
+    let secretKey: Uint8Array;
+    if (HEX.test(trimmed)) {
+      secretKey = Uint8Array.from(trimmed.match(/../g)!, byte => parseInt(byte, 16));
+    } else {
+      if (!NSEC.test(key)) return null;
+      const decoded = nip19.decode(key.toLowerCase());
+      if (decoded.type !== "nsec") return null;
+      secretKey = decoded.data;
     }
+    const npub = nip19.npubEncode(getPublicKey(secretKey));
+    if (lines.some(line => /^npub1/i.test(line) && line.toLowerCase() !== npub)) return null;
+    return { secretKey, nsec: nip19.nsecEncode(secretKey) };
+  } catch {
+    return null;
   }
-  const hex = text.match(HEX)?.[1];
-  if (!hex) return null;
-  const bytes = new Uint8Array(32);
-  for (let i = 0; i < 32; i++) bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
-  return { secretKey: bytes, nsec: nip19.nsecEncode(bytes) };
 }

@@ -129,5 +129,9 @@ describe('extractSecretKey', () => {
     expect(extractSecretKey(hex)?.nsec).toBe(nsec);
     expect(extractSecretKey(npub)).toBeNull();
     expect(extractSecretKey('hello')).toBeNull();
+    expect(extractSecretKey('0'.repeat(64))).toBeNull();
+    expect(extractSecretKey(`public key\n${hex}`)).toBeNull();
+    expect(extractSecretKey(`${nsec}\n${nsec}`)).toBeNull();
+    expect(extractSecretKey(keyFileText(nsec, nip19.npubEncode(getPublicKey(generateSecretKey()))))).toBeNull();
   });
 });

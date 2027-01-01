@@ -5,7 +5,7 @@ import {
   isNip07Available,
   type NostrSigner,
 } from "nostr-wot-sdk/signers";
-import { useLogin, useLogout } from "nostr-wot-sdk/data/react";
+import { useLogin, useLogout } from "nostr-wot-sdk/react";
 import { cx } from "../utils";
 import type { ClassSlots, LoginMethodId, LoginWidgetSlot, StyleSlots } from "../types";
 import { performBackendAuth } from "../auth-handshake";
@@ -122,7 +122,7 @@ export interface LoginWidgetProps {
   keyFilePrefix?: string;
   /** Forwarded to the import flow: offer "Upload key file". Default true. */
   allowKeyFile?: boolean;
-  /** Offer device storage in the built-in key forms. Default true. */
+  /** Offer a remember checkbox only when the host configured signer storage. */
   showRememberToggle?: boolean;
   /**
    * Override the default emoji icons (`🔌`, `🔐`, `✨`, `🔑`) for each
@@ -635,10 +635,10 @@ export function LoginWidgetContent({
       )}
       {view.kind === "generate" && (
         <GenerateMethod
+          showRememberToggle={showRememberToggle}
           onError={onErr}
           onAttached={attachedFor("generate")}
           onBack={back}
-          showRememberToggle={showRememberToggle}
           {...(guide ? { renderSetup: guide.setup } : {})}
           profileSetup={profileSetup}
           requireKeyDownload={requireKeyDownload}
@@ -648,10 +648,10 @@ export function LoginWidgetContent({
       )}
       {view.kind === "import" && (
         <ImportMethod
+          showRememberToggle={showRememberToggle}
           onError={onErr}
           onAttached={attachedFor("import")}
           onBack={back}
-          showRememberToggle={showRememberToggle}
           {...(guide ? { guide, clearError: () => setError(null) } : {})}
           allowKeyFile={allowKeyFile}
         />
